@@ -1,0 +1,244 @@
+{
+  "name": "Final Draft Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ✍️ Sub-Workflow — FINAL DRAFT (called by Master Orchestrator)\n\n**Role:** Take the ONE picked idea from the Ideation Agent and write the full DNA-compliant blog post in Markdown.\n\n**Input (passthrough from Ideation → Return: Approved):**\n```\n{ approved, picked_index, idea: {...}, all_candidates, approved_at }\n```\nThe drafter reads `idea` (title, slug, niche, signature_phenomenon, primary_keyword, secondary_keywords, stat_1/2/3, outline[], hook_premise, meta_description).\n\n**Output (consumed by Reviewer & Publisher):**\n```\n{ markdown, idea, word_count, drafted_at }\n```\n\n⚙️ **Models:** Groq llama-3.3-70b (primary) + gemini-2.5-flash (fallback), retry-on-fail. No output parser — plain Markdown.\n\n❗ **Lesson baked in:** slim prompt, flat output, retry. Test alone with pauses (free-tier TPM limits).",
+        "height": 584,
+        "width": 760,
+        "color": 5
+      },
+      "id": "sticky-1",
+      "name": "Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "trigger",
+      "name": "When Called by Master",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write the full humanized blog post for this approved concept. Output ONLY the Markdown article — no preamble, no code fences, start directly with the H1.\n\nTITLE: {{ $('Clean Input').first().json.idea.title }}\nNICHE: {{ $('Clean Input').first().json.idea.niche }}\nSIGNATURE PHENOMENON: {{ $('Clean Input').first().json.idea.signature_phenomenon }}\nPRIMARY KEYWORD: {{ $('Clean Input').first().json.idea.primary_keyword }}\nSECONDARY KEYWORDS: {{ ($('Clean Input').first().json.idea.secondary_keywords || []).join(', ') }}\nMETA DESCRIPTION: {{ $('Clean Input').first().json.idea.meta_description }}\nHOOK PREMISE: {{ $('Clean Input').first().json.idea.hook_premise }}\n\nTHREE MACRO-STATS (use these verbatim as the stat block):\n{{ $('Clean Input').first().json.idea.stat_1 }}\n{{ $('Clean Input').first().json.idea.stat_2 }}\n{{ $('Clean Input').first().json.idea.stat_3 }}\n\nH2 OUTLINE (follow this order, keep these section names):\n{{ ($('Clean Input').first().json.idea.outline || []).map((h, i) => (i + 1) + '. ' + h).join('\\n') }}\n\nWrite 1300–1600 words. Weave the primary keyword 5–7 times naturally. End with the CTA block and tag line per the brand DNA.",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "You are the lead writer for yourbrand.com — a $99/month social media management service for local small businesses (salons, med spas, restaurants, bars, pet groomers).\n\n=== VOICE FINGERPRINTS (NON-NEGOTIABLE) ===\n- Use \"local business\" / \"local service business\" — never \"SMB\" or \"entrepreneur\".\n- Vocabulary: \"hyper-local\", \"radical transparency/authenticity\", \"compounding consistency\", \"bespoke\", \"streamlined architecture\",\"Less technical jargon words\"\n- ZERO emojis. ZERO exclamation marks.\n- Write the content in humanised form. \n\n=== MANDATORY MARKDOWN SKELETON (in this exact order) ===\n# [Title]\nBy YourBrand Team · June 2026 · [13–15] min read · [Category]\n\n[OPENING HOOK — 2 short paragraphs, 2nd-person failure scene, land on the named signature phenomenon, preview the $99/month pivot.]\n\n[STAT BLOCK — the three macro-stats, each on its own line in the format 'NUMBER : description'.]\n\n## [Outline H2 #1 — the problem/'Death of X']\n[3 paragraphs explaining the phenomenon. Include ONE italicized pull-quote framed as a hard truth by some real person out there in the world, some globally recognized personality which should be related to the same idea to which we are referring to.]\n\n## [Outline H2 #2 — the branded framework]\n[Introduce the framework BY NAME. 3 bulleted pillars, each 1–2 sentences.]\n\n## [Outline H2 #3 — practical how-to]\n[3 tactical bullets, each starting with an imperative verb but with no technical jargon-y.]\n\n## [Outline H2 #4 — The DIY Cost vs The $99 Advantage]\n[2-sentence intro, then a Markdown table:]\n| Strategy Element | The DIY / Template Trap | YourBrand 2027 Framework |\n|---|---|---|\n| Content Focus | ... | ... |\n| Frequency | Sporadic, when time permits | Compounding consistency (3–5x weekly) |\n| Time Investment | 10+ hours of context switching | 0 hours from you — 100% managed |\n| Monthly Cost | $300+ in lost productivity | $99 flat. No hidden fees. |\n\n## Frequently Asked Questions\n**[Topic objection question]**\n[2–3 sentence answer]\n\n**[Measurement/tracking question]**\n[2–3 sentence answer]\n\n**\"Is $99 a month really enough to get this level of service?\"**\nYes. Most agencies charge $1,500+ because of bloated operations. We built a streamlined architecture specifically to give local [niche] a structural market advantage without the agency price tag.\n\n## The Bottom Line\n[2 sentences: restate the 2027 shift and the binary choice.]\n\nStop [old broken thing]. Start [new winning thing].\n\nProfessional social media management built for [niche/small businesses]. $99/month, no contract.\n\n**Get Started at YourBrand.com**\n\n[Tag 1] · [Tag 2] · [Tag 3] · $99 Social Media Management · Local Business Growth"
+        }
+      },
+      "id": "drafter-agent",
+      "name": "Drafter Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        480,
+        560
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "maxTokensToSample": 8192,
+          "temperature": 0.7
+        }
+      },
+      "id": "groq-model",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        608,
+        816
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Blog_Automation_Ideation_Agent_Fallback_Model"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "maxOutputTokens": 8192,
+          "temperature": 0.7
+        }
+      },
+      "id": "gemini-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        416,
+        816
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Blog Automation - S99"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "markdown",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "idea",
+              "value": "={{ $('Clean Input').first().json.idea }}",
+              "type": "object"
+            },
+            {
+              "id": "s3",
+              "name": "word_count",
+              "value": "={{ ($json.output || '').split(/\\s+/).filter(w => w.length > 0).length }}",
+              "type": "number"
+            },
+            {
+              "id": "s4",
+              "name": "drafted_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "shape-output",
+      "name": "Shape Draft Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "id": "draft-cooldown",
+      "name": "Cooldown",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        560
+      ],
+      "webhookId": "06bbc787-2d2d-4a77-855a-06b177a4c51e"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pass ONLY the fields the Drafter needs — drop all_candidates, Slack junk, image icons, etc.\nconst j = $input.first().json;\nconst idea = j.idea || {};\nreturn [{ json: { idea: {\n  title: idea.title || '',\n  slug: idea.slug || '',\n  niche: idea.niche || '',\n  meta_description: idea.meta_description || '',\n  signature_phenomenon: idea.signature_phenomenon || '',\n  primary_keyword: idea.primary_keyword || '',\n  secondary_keywords: idea.secondary_keywords || [],\n  stat_1: idea.stat_1 || '',\n  stat_2: idea.stat_2 || '',\n  stat_3: idea.stat_3 || '',\n  outline: idea.outline || [],\n  hook_premise: idea.hook_premise || ''\n} } }];"
+      },
+      "id": "draft-clean",
+      "name": "Clean Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        560
+      ]
+    }
+  ],
+  "connections": {
+    "Drafter Agent": {
+      "main": [
+        [
+          {
+            "node": "Shape Draft Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cooldown": {
+      "main": [
+        [
+          {
+            "node": "Drafter Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Called by Master": {
+      "main": [
+        [
+          {
+            "node": "Clean Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Input": {
+      "main": [
+        [
+          {
+            "node": "Cooldown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Drafter Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Drafter Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  }
+}

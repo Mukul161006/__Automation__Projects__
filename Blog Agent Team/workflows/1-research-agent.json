@@ -1,0 +1,318 @@
+{
+  "name": "Research Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🔍 Sub-Workflow 1 — RESEARCH (called by Master Orchestrator)\n\n**Role:** Pull live trend signals from Google so the Ideation agent (Agent 1) has real-world data to work with — not vibes.\n\n**Input from orchestrator (passthrough):**\n```\n{ seed_query?: string, niche_hint?: string }\n```\nDefaults are baked into each SerpApi node — override from orchestrator if you want a different angle.\n\n**Output (consumed by Agent 1):**\n```\n{\n  seed_query, niche_hint,\n  google_results: [...],\n  trending_now: [...],\n  news: [...],\n  research_timestamp\n}\n```\n\n⚙️ **Credentials needed:** SerpAPI account + Google Sheets OAuth (for Research Log)\n\n📊 **Research Log:** every run appends to the `Research Log` tab so you can mine historical trends, recycle research if SerpAPI quota hits limit, and audit why a topic was picked.\n\n❗ **Before running:** open each SerpApi node → confirm the **Query** field. I've set defaults; you'll likely tighten them to match the specific niche/angle you're hunting.",
+        "height": 796,
+        "width": 720,
+        "color": 3
+      },
+      "id": "sticky-1",
+      "name": "Sub-Workflow Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        80,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "trigger",
+      "name": "When Called by Master",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "q": "={{ $json.seed_query || 'social media marketing tips small business' }}",
+        "location": "India",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "id": "serp-search",
+      "name": "SerpApi: Google Search",
+      "type": "n8n-nodes-serpapi.serpApi",
+      "typeVersion": 1,
+      "position": [
+        352,
+        592
+      ],
+      "credentials": {
+        "serpApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "SerpAPI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "google_news",
+        "q": "={{ $json.seed_query || 'social media trends small business' }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "id": "serp-news",
+      "name": "SerpApi: Google News",
+      "type": "n8n-nodes-serpapi.serpApi",
+      "typeVersion": 1,
+      "position": [
+        800,
+        592
+      ],
+      "credentials": {
+        "serpApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "SerpAPI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "seed_query",
+              "value": "={{ $('SEO Extractor').first().json.seed_query }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "niche_hint",
+              "value": "={{ $('SEO Extractor').first().json.niche_hint }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "research_timestamp",
+              "value": "={{ $('SEO Extractor').first().json.research_timestamp }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "organic",
+              "value": "={{ $('SEO Extractor').first().json.organic }}",
+              "type": "array"
+            },
+            {
+              "id": "a5",
+              "name": "paa_questions",
+              "value": "={{ $('SEO Extractor').first().json.paa_questions }}",
+              "type": "array"
+            },
+            {
+              "id": "a6",
+              "name": "related_searches",
+              "value": "={{ $('SEO Extractor').first().json.related_searches }}",
+              "type": "array"
+            },
+            {
+              "id": "a7",
+              "name": "autocomplete",
+              "value": "={{ $('SEO Extractor').first().json.autocomplete }}",
+              "type": "array"
+            },
+            {
+              "id": "a8",
+              "name": "news_titles",
+              "value": "={{ $('SEO Extractor').first().json.news_titles }}",
+              "type": "array"
+            },
+            {
+              "id": "a9",
+              "name": "seo_params",
+              "value": "={{ $('SEO Extractor').first().json.seo_params }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "shape-output",
+      "name": "Shape Output for Ideation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1696,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 811705458,
+          "mode": "list",
+          "cachedResultName": "Research Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit#gid=811705458"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Keyword"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "save-research",
+      "name": "Save Research Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1472,
+        592
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "google_autocomplete",
+        "q": "={{ $('When Called by Master').first().json.seed_query || 'social media marketing for small business' }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "id": "serp-autocomplete",
+      "name": "SerpApi: Autocomplete",
+      "type": "n8n-nodes-serpapi.serpApi",
+      "typeVersion": 1,
+      "position": [
+        576,
+        592
+      ],
+      "credentials": {
+        "serpApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "SerpAPI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== SEO EXTRACTOR (tuned) =====\nconst search = $('SerpApi: Google Search').first().json;\nconst auto = $('SerpApi: Autocomplete').first().json;\nconst news = $('SerpApi: Google News').first().json;\nconst trig = $('When Called by Master').first().json;\n\nconst organicRaw = (search.organic_results || []).slice(0, 10);\nconst organic = organicRaw.map(o => ({ title: o.title || '', snippet: o.snippet || '' }));\nconst organicTitles = organic.map(o => o.title).filter(Boolean);\nconst organicSnippets = organic.map(o => o.snippet).filter(Boolean);\nconst paa = (search.related_questions || []).map(q => q.question).filter(Boolean);\nconst related = (search.related_searches || []).map(r => r.query).filter(Boolean);\nconst suggestions = (auto.suggestions || []).map(s => (typeof s === 'string' ? s : (s.value || ''))).filter(Boolean);\nconst newsTitles = (news.news_results || []).map(n => n.title).filter(Boolean);\n\nconst seedQuery = trig.seed_query || 'social media marketing tips small business';\n\nconst STOP = new Set('a,an,the,and,or,but,for,to,of,in,on,at,by,with,from,as,is,are,was,were,be,been,being,it,its,this,that,these,those,you,your,we,our,they,their,how,what,why,when,where,who,which,do,does,did,can,will,should,could,would,i,me,my,not,no,yes,if,then,than,so,up,out,about,into,over,more,most,vs,using,use,get,make'.split(','));\nconst NOISE = new Set('pdf,com,www,http,https,html,doc,docx,ppt,amp,nbsp,inc,llc,ltd,click,here,read,download,free,ways,guide,list'.split(','));\n\nfunction tok(s){ return (s||'').toLowerCase().replace(/[^a-z0-9\\s]/g,' ').split(/\\s+/).filter(w => w.length>2 && !STOP.has(w) && !NOISE.has(w) && !/^\\d+$/.test(w)); }\n\nconst seedTokens = new Set(tok(seedQuery));\nfunction isSeedFragment(term){ const w = term.split(' '); return w.length <= 2 && w.every(x => seedTokens.has(x)); }\n\nconst sources = { organic: [...organicTitles, ...organicSnippets], paa, related, suggestions };\nconst scores = {};\nfunction addGrams(text, src){\n  const t = tok(text);\n  for(let n=1;n<=4;n++){\n    for(let i=0;i+n<=t.length;i++){\n      const g = t.slice(i,i+n).join(' ');\n      if(!scores[g]) scores[g] = { tf:0, src:new Set() };\n      scores[g].tf++; scores[g].src.add(src);\n    }\n  }\n}\nfor(const [src, arr] of Object.entries(sources)) for(const s of arr) addGrams(s, src);\n\nconst ranked = Object.entries(scores).map(([term,d])=>{\n  const words = term.split(' ').length;\n  const phraseBoost = words===1?0.6 : words===2?1.3 : words===3?1.9 : 2.3;\n  const demand = d.src.has('paa') || d.src.has('related') || d.src.has('suggestions');\n  let score = d.tf * (1 + (d.src.size-1)*0.9) * phraseBoost;\n  if(isSeedFragment(term)) score *= 0.25;\n  if(demand) score *= 1.6;\n  return { term, score, tf:d.tf, sources:d.src.size, words };\n}).filter(x=>{\n  if(isSeedFragment(x.term) && x.words < 3) return false;\n  return x.tf >= 2 || x.words >= 2;\n}).sort((a,b)=>b.score-a.score);\n\nconst primary = ranked.slice(0,3).map(x=>x.term);\nconst secondary = ranked.slice(3,10).map(x=>x.term);\nconst lsi = ranked.filter(x=>x.words>=2).slice(0,15).map(x=>x.term);\nconst intentText = (paa.join(' ') + ' ' + related.join(' ') + ' ' + suggestions.join(' ')).toLowerCase();\nconst commercial = /\\b(best|price|cost|buy|hire|service|agency|near me|affordable|cheap|top|company|pricing)\\b/.test(intentText);\n\nconst seo_params = {\n  primary_keyword_candidates: primary,\n  secondary_keywords: secondary,\n  lsi_terms: lsi,\n  questions_to_answer: paa.slice(0,10),\n  related_searches: related.slice(0,12),\n  trending_suggestions: suggestions.slice(0,12),\n  search_intent: commercial ? 'commercial' : 'informational',\n  top_ranking_titles: organicTitles.slice(0,10)\n};\n\nreturn [{ json: {\n  seed_query: seedQuery,\n  niche_hint: trig.niche_hint || '',\n  research_timestamp: $now.toISO(),\n  organic,\n  organic_titles: organicTitles,\n  organic_snippets: organicSnippets,\n  paa_questions: paa,\n  related_searches: related,\n  autocomplete: suggestions,\n  news_titles: newsTitles,\n  seo_params,\n  json_links: [ (search.search_metadata||{}).json_endpoint, (auto.search_metadata||{}).json_endpoint, (news.search_metadata||{}).json_endpoint ].filter(Boolean).join(' | ')\n} }];"
+      },
+      "id": "seo-extractor",
+      "name": "SEO Extractor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One ITEM per keyword → Sheets writes one ROW per keyword (no loop needed).\nconst d = $input.first().json;\nconst sp = d.seo_params || {};\nconst ts = d.research_timestamp || '';\nconst seed = d.seed_query || '';\nconst intent = sp.search_intent || '';\n\nconst seen = new Set();\nconst rows = [];\nconst push = (kw, type) => {\n  const key = (kw || '').trim().toLowerCase();\n  if (!key || seen.has(key)) return;   // dedup WITHIN this run\n  seen.add(key);\n  rows.push({ json: {\n    'Keyword': kw,\n    'Type': type,\n    'Search Intent': intent,\n    'Seed Query': seed,\n    'First Seen': ts\n  } });\n};\n(sp.primary_keyword_candidates || []).forEach(k => push(k, 'primary'));\n(sp.secondary_keywords || []).forEach(k => push(k, 'secondary'));\n(sp.lsi_terms || []).forEach(k => push(k, 'lsi'));\nreturn rows;"
+      },
+      "id": "explode-kw",
+      "name": "Explode Keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        704
+      ]
+    }
+  ],
+  "connections": {
+    "When Called by Master": {
+      "main": [
+        [
+          {
+            "node": "SerpApi: Google Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SerpApi: Google Search": {
+      "main": [
+        [
+          {
+            "node": "SerpApi: Autocomplete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SerpApi: Autocomplete": {
+      "main": [
+        [
+          {
+            "node": "SerpApi: Google News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SerpApi: Google News": {
+      "main": [
+        [
+          {
+            "node": "SEO Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SEO Extractor": {
+      "main": [
+        [
+          {
+            "node": "Shape Output for Ideation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Explode Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explode Keywords": {
+      "main": [
+        [
+          {
+            "node": "Save Research Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  }
+}
