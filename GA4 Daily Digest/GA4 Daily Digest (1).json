@@ -1,0 +1,603 @@
+{
+  "name": "GA4 Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "today",
+        "metricsGA4": {
+          "metricValues": [
+            {
+              "listName": "screenPageViews"
+            }
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": [
+            {
+              "listName": "pageLocation"
+            }
+          ]
+        },
+        "limit": 25,
+        "additionalFields": {
+          "orderByUI": {
+            "metricOrderBy": [
+              {
+                "desc": true,
+                "metricName": "screenPageViews"
+              }
+            ]
+          }
+        }
+      },
+      "id": "527ade8d-e83a-4235-9b03-49d7f3086453",
+      "name": "GA – Top Pages",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "today",
+        "metricsGA4": {
+          "metricValues": [
+            {
+              "listName": "sessions"
+            }
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": [
+            {
+              "listName": "other",
+              "name": "sessionDefaultChannelGroup"
+            }
+          ]
+        },
+        "limit": 5,
+        "additionalFields": {
+          "orderByUI": {
+            "metricOrderBy": [
+              {
+                "desc": true,
+                "metricName": "sessions"
+              }
+            ]
+          }
+        }
+      },
+      "id": "2ac65d35-2792-4591-a165-e48bef45902b",
+      "name": "GA – Top Sources",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "today",
+        "metricsGA4": {
+          "metricValues": [
+            {}
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": [
+            {
+              "listName": "country"
+            }
+          ]
+        },
+        "limit": 5,
+        "additionalFields": {
+          "orderByUI": {
+            "metricOrderBy": [
+              {
+                "desc": true,
+                "metricName": "totalUsers"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ab0260b2-45d2-4488-90d0-1046ef9d380c",
+      "name": "GA – Top Countries",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "today",
+        "metricsGA4": {
+          "metricValues": [
+            {
+              "listName": "sessions"
+            }
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": [
+            {
+              "listName": "deviceCategory"
+            }
+          ]
+        },
+        "limit": 5,
+        "additionalFields": {
+          "orderByUI": {
+            "metricOrderBy": [
+              {
+                "desc": true,
+                "metricName": "sessions"
+              }
+            ]
+          }
+        }
+      },
+      "id": "085032c5-87ed-4f58-8281-2077304f2d9b",
+      "name": "GA – Devices",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const numFmt = n => (Math.round((parseFloat(n)||0)*100)/100).toLocaleString('en-US');\nconst dur = s => { s=parseFloat(s)||0; const m=Math.floor(s/60); return `${m}m ${Math.round(s%60)}s`; };\nconst pct = (c,p)=>{ c=parseFloat(c)||0; p=parseFloat(p)||0; if(!p) return c>0?'🆕 new':'—'; const d=((c-p)/p)*100; const a=d>0?'🟢▲':(d<0?'🔴▼':'⚪'); return `${a} ${d>0?'+':''}${d.toFixed(1)}%`; };\nconst pageName = (u)=>{ let p = String(u).replace(/^https?:\\/\\/[^/]+/,''); p = p.split('#')[0]; if(!p || p==='/') return 'Homepage'; return p.replace(/^\\//,'').replace(/\\/$/,'').replace(/[-_]/g,' ').replace(/\\b\\w/g,c=>c.toUpperCase()); };\n\nfunction sumTotals(node){\n  const rows = $(node).all().map(i=>i.json).filter(r=>r && Object.keys(r).length);\n  const agg = { totalUsers:0, sessions:0, screenPageViews:0, eventCount:0, userEngagementDuration:0 };\n  rows.forEach(r=>{ for(const k in agg) agg[k]+= parseFloat(r[k])||0; });\n  agg.sessionsPerUser = rows.length===1 ? (parseFloat(rows[0].sessionsPerUser)||0) : (agg.totalUsers ? (agg.sessions/agg.totalUsers) : 0);\n  return agg;\n}\nconst today = sumTotals('GA – Totals Today');\nconst yday  = sumTotals('GA – Totals Yesterday');\n\nconst pageAgg = {};\n$('GA – Top Pages').all().map(i=>i.json).filter(r=>r.pageLocation).forEach(r=>{\n  const u = String(r.pageLocation).split('?')[0];\n  pageAgg[u] = (pageAgg[u]||0) + (parseFloat(r.screenPageViews)||0);\n});\nconst pages = Object.entries(pageAgg).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v).slice(0,5);\n\nconst channels  = $('GA – Top Sources').all().map(i=>i.json).filter(r=>r.sessionDefaultChannelGroup).slice(0,5);\nconst countries = $('GA – Top Countries').all().map(i=>i.json).filter(r=>r.country).slice(0,5);\nconst devices   = $('GA – Devices').all().map(i=>i.json).filter(r=>r.deviceCategory).slice(0,5);\n\nconst mLine=(label,key,fmt)=>`• *${label}:* ${fmt?fmt(today[key]):numFmt(today[key])}  (${pct(today[key],yday[key])} vs yesterday)`;\nconst listP = pages.length? pages.map((r,i)=>`   ${i+1}. ${pageName(r.k)} — ${numFmt(r.v)} views`).join('\\n') : '   _no data yet_';\nconst list=(rows,dimKey,metKey,unit)=> rows.length? rows.map((r,i)=>`   ${i+1}. ${r[dimKey]} — ${numFmt(r[metKey])} ${unit}`).join('\\n') : '   _no data yet_';\n\nconst dateStr = $today.toFormat('yyyy-MM-dd');\n\nconst reportText = [\n  `:bar_chart: *Your Website — Daily Analytics Digest*`,\n  `:calendar: *${dateStr}* — today so far vs yesterday`,\n  ``,\n  `*📈 Top Metrics*`,\n  mLine('Total Users','totalUsers'),\n  mLine('Sessions','sessions'),\n  mLine('Page Views','screenPageViews'),\n  mLine('Events','eventCount'),\n  mLine('Engagement Time','userEngagementDuration',dur),\n  mLine('Sessions / User','sessionsPerUser'),\n  ``,\n  `*📄 Top Pages (views)*`,\n  listP,\n  ``,\n  `*🌐 Top Channels (sessions)*`,\n  list(channels,'sessionDefaultChannelGroup','sessions','sessions'),\n  ``,\n  `*🗺️ Top Countries (users)*`,\n  list(countries,'country','totalUsers','users'),\n  ``,\n  `*📱 Devices (sessions)*`,\n  list(devices,'deviceCategory','sessions','sessions')\n].join('\\n');\n\nconst c1L = ['Users','Sessions','Views','Events'];\nconst c1D = [today.totalUsers, today.sessions, today.screenPageViews, today.eventCount];\nconst c2L = channels.map(c=>c.sessionDefaultChannelGroup);\nconst c2D = channels.map(c=>parseFloat(c.sessions)||0);\nconst c3L = devices.map(d=>d.deviceCategory);\nconst c3D = devices.map(d=>parseFloat(d.sessions)||0);\nconst c4L = pages.map(p=>pageName(p.k));\nconst c4D = pages.map(p=>p.v);\n\nconst dataForAI = { today, yesterday: yday, topPages: pages.map(p=>({page:pageName(p.k),views:p.v})), topChannels: channels, topCountries: countries, devices };\nconst geminiPrompt = `You are a senior web analytics advisor for yourwebsite.com. Here is today's (still in progress) GA4 data vs yesterday (JSON):\\n\\n${JSON.stringify(dataForAI,null,2)}\\n\\nWrite an \\\"Insights & Next Actions\\\" section for Slack. Rules: 3 to 5 short bullets, each starting with '• '. Reference specific numbers/pages/channels, explain what changed and why it matters, then one concrete next action. Today is partial, so frame trends as in-progress. No preamble, no headings, no bold. Under 130 words.`;\n\nreturn [{ json: { reportText, geminiPrompt, c1L, c1D, c2L, c2D, c3L, c3D, c4L, c4D } }];"
+      },
+      "id": "235e6d38-eb73-41fd-83df-c23ad3240886",
+      "name": "Format Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.geminiPrompt }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "a714a2da-d794-4bd4-ac43-e48394c022e5",
+      "name": "Gemini Insights",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $json;\nconst insights = (g && g.content && g.content.parts && g.content.parts[0] && g.content.parts[0].text) || g.text || (g.content && g.content.text) || g.response || (typeof g.content==='string'? g.content : '') || JSON.stringify(g);\nconst f = $('Format Report').first().json;\nconst text = `${f.reportText}\\n\\n:brain: *AI Insights & Next Actions (Gemini)*\\n${insights}`;\nreturn [{ json: { text } }];"
+      },
+      "id": "684baf60-879c-49f3-87be-65fe9650777f",
+      "name": "Compose Final Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "YOUR_SLACK_CHANNEL"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "b122416a-431a-4af0-9560-5b1b20319b6b",
+      "name": "Post Digest to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        2368,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "webhookId": "a888b3b0-90eb-42b4-bfaa-3f2d9c6e3f14"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e589ea91-a94c-45ca-99ba-1a45cd8296fe",
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const f = $('Format Report').first().json;\nconst composed = String($('Compose Final Message').first().json.text || '');\nconst qc = (cfg)=> 'https://quickchart.io/chart?w=600&h=340&bkg=white&c='+encodeURIComponent(JSON.stringify(cfg));\nconst chart1 = qc({type:'bar',data:{labels:f.c1L,datasets:[{label:'Today',backgroundColor:'#4285F4',data:f.c1D}]},options:{title:{display:true,text:'Today Metrics'}}});\nconst chart2 = qc({type:'horizontalBar',data:{labels:(f.c2L&&f.c2L.length)?f.c2L:['No data'],datasets:[{label:'Sessions',backgroundColor:'#34A853',data:(f.c2D&&f.c2D.length)?f.c2D:[0]}]},options:{legend:{display:false},title:{display:true,text:'Sessions by Channel'}}});\nconst chart3 = qc({type:'doughnut',data:{labels:(f.c3L&&f.c3L.length)?f.c3L:['No data'],datasets:[{data:(f.c3D&&f.c3D.length)?f.c3D:[1]}]},options:{title:{display:true,text:'Devices'}}});\nconst chart4 = qc({type:'horizontalBar',data:{labels:(f.c4L&&f.c4L.length)?f.c4L:['No data'],datasets:[{label:'Views',backgroundColor:'#FBBC05',data:(f.c4D&&f.c4D.length)?f.c4D:[0]}]},options:{legend:{display:false},title:{display:true,text:'Top Pages'}}});\nlet body = composed.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\\*(.+?)\\*/g,'<strong>$1</strong>').replace(/:[a-z0-9_+]+:/g,'').replace(/\\n/g,'<br>');\nconst html = `<html><head><meta charset=\"utf-8\"><style>body{font-family:Arial,Helvetica,sans-serif;color:#111827;padding:28px;font-size:13px;line-height:1.55;}h2{color:#111827;} img{display:block;margin:16px auto;max-width:100%;border:1px solid #eee;border-radius:8px;}</style></head><body><div>${body}</div><h2>Charts</h2><img src=\"${chart1}\"/><img src=\"${chart2}\"/><img src=\"${chart3}\"/><img src=\"${chart4}\"/></body></html>`;\nreturn [{ json: { html } }];"
+      },
+      "id": "e4dc412d-1f75-45be-97a8-0f2fb3c7f502",
+      "name": "HTML Builder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2592,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "htmlToPdf",
+        "html": "={{ $json.html }}"
+      },
+      "id": "2faa587e-2d4a-4cf0-a2f3-84328bae5f16",
+      "name": "HTML to PDF",
+      "type": "@custom-js/n8n-nodes-pdf-toolkit-v2.pdfToolkit",
+      "typeVersion": 1,
+      "position": [
+        2816,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "options": {
+          "channelId": "YOUR_SLACK_CHANNEL_ID",
+          "fileName": "daily-analytics-report.pdf",
+          "title": "Daily Analytics Report"
+        }
+      },
+      "id": "ce950b87-0cdd-474a-9fb0-3e2ea1b329d2",
+      "name": "Upload PDF",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        3040,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "webhookId": "85cc030a-a3c2-4320-b11b-c2420f2b84df"
+    },
+    {
+      "parameters": {
+        "minutesSaved": 10
+      },
+      "type": "n8n-nodes-base.timeSaved",
+      "typeVersion": 1,
+      "position": [
+        3248,
+        0
+      ],
+      "id": "7b53577f-f6ed-4e9f-a7ef-39a9abf2c1e7",
+      "name": "Time Saved"
+    },
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "today",
+        "metricsGA4": {
+          "metricValues": [
+            {},
+            {
+              "listName": "sessions"
+            },
+            {
+              "listName": "screenPageViews"
+            },
+            {
+              "listName": "eventCount"
+            },
+            {
+              "listName": "userEngagementDuration"
+            },
+            {
+              "listName": "sessionsPerUser"
+            }
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": []
+        },
+        "returnAll": true,
+        "additionalFields": {}
+      },
+      "id": "8925acf5-d77a-4e97-8c9d-a835be5b0a43",
+      "name": "GA – Totals Today",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "propertyId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GA4_PROPERTY_ID"
+        },
+        "dateRange": "yesterday",
+        "metricsGA4": {
+          "metricValues": [
+            {},
+            {
+              "listName": "sessions"
+            },
+            {
+              "listName": "screenPageViews"
+            },
+            {
+              "listName": "eventCount"
+            },
+            {
+              "listName": "userEngagementDuration"
+            },
+            {
+              "listName": "sessionsPerUser"
+            }
+          ]
+        },
+        "dimensionsGA4": {
+          "dimensionValues": []
+        },
+        "returnAll": true,
+        "additionalFields": {}
+      },
+      "id": "68a2c3bf-4b19-4cf1-86ec-6aa04e5b0974",
+      "name": "GA – Totals Yesterday",
+      "type": "n8n-nodes-base.googleAnalytics",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GA – Top Pages": {
+      "main": [
+        [
+          {
+            "node": "GA – Top Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA – Top Sources": {
+      "main": [
+        [
+          {
+            "node": "GA – Top Countries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA – Top Countries": {
+      "main": [
+        [
+          {
+            "node": "GA – Devices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA – Devices": {
+      "main": [
+        [
+          {
+            "node": "Format Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Report": {
+      "main": [
+        [
+          {
+            "node": "Gemini Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Insights": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Final Message": {
+      "main": [
+        [
+          {
+            "node": "Post Digest to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Digest to Slack": {
+      "main": [
+        [
+          {
+            "node": "HTML Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML Builder": {
+      "main": [
+        [
+          {
+            "node": "HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML to PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload PDF": {
+      "main": [
+        [
+          {
+            "node": "Time Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Trigger": {
+      "main": [
+        [
+          {
+            "node": "GA – Totals Today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA – Totals Today": {
+      "main": [
+        [
+          {
+            "node": "GA – Totals Yesterday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GA – Totals Yesterday": {
+      "main": [
+        [
+          {
+            "node": "GA – Top Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "61923ea1-436b-469b-8f0d-8520de46df90",
+  "meta": {
+    "instanceId": "b58fa0cba20ae0e2a489c4021093c9d373b8ecec252d7b85d54a1ea81437a64a"
+  },
+  "nodeGroups": [],
+  "id": "XVloIaARtEqSU17z",
+  "tags": []
+}
