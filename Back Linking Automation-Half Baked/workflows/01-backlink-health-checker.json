@@ -1,0 +1,677 @@
+{
+  "name": "BLA – Backlink Health Checker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🔗 BLA: Backlink Health Checker\n\n**STEP 1 — Create a Google Sheet** named `Backlinks Tracker`\n\nExact column headers (Row 1):\n`Backlink URL` | `Target URL` | `Anchor Text` | `DR` | `Status` | `Last Checked` | `Date Added`\n\n**STEP 2 — Edit the Config node:**\n- Paste your Google Sheet ID (from the URL)\n- Confirm your domain is correct\n\n**STEP 3 — Connect credentials:**\n- Google Sheets OAuth2 (on Read + both Update nodes)\n- Gmail OAuth2 (on Email node — optional)\n\n**STEP 4 — Add your known backlinks manually to the sheet, then Activate ✅**\n\n⏰ Runs automatically every Monday at 9AM",
+        "height": 532,
+        "width": 440,
+        "color": 5
+      },
+      "id": "sticky-setup",
+      "name": "📋 Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        128,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "spreadsheetId",
+              "value": "SPREADSHEET_ID_HERE",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "yourDomain",
+              "value": "YOUR_DOMAIN_HERE",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "sheetName",
+              "value": "Backlinks",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "notifyEmail",
+              "value": "NOTIFICATION_EMAIL_HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "=SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Backlinks",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "read-sheet",
+      "name": "Read Backlinks List",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        608,
+        448
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BiW2nAMPePqcKHRE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "split",
+      "name": "Loop Through Backlinks",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        832,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json['Backlink URL'] }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "fetch-page",
+      "name": "Fetch Linking Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1264,
+        368
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.data }}",
+              "rightValue": "={{ $('Config').first().json.yourDomain }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-live",
+      "name": "Is Link Still Live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "Backlink URL",
+              "value": "={{ $('Loop Through Backlinks').item.json['Backlink URL'] }}",
+              "type": "string"
+            },
+            {
+              "id": "b2",
+              "name": "Status",
+              "value": "✅ Live",
+              "type": "string"
+            },
+            {
+              "id": "b3",
+              "name": "Last Checked",
+              "value": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-live",
+      "name": "Mark as Live",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "Backlink URL",
+              "value": "={{ $('Loop Through Backlinks').item.json['Backlink URL'] }}",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "Status",
+              "value": "❌ Lost",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "Last Checked",
+              "value": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-lost",
+      "name": "Mark as Lost",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "=SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Backlinks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Backlink URL": "={{ $json['Backlink URL'] }}",
+            "Status": "={{ $json.Status }}",
+            "Last Checked": "={{ $json['Last Checked'] }}"
+          },
+          "matchingColumns": [
+            "Backlink URL"
+          ],
+          "schema": [
+            {
+              "id": "Backlink URL",
+              "displayName": "Backlink URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Target URL",
+              "displayName": "Target URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Anchor Text",
+              "displayName": "Anchor Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DR",
+              "displayName": "DR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Checked",
+              "displayName": "Last Checked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date Added",
+              "displayName": "Date Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "update-live",
+      "name": "Update Sheet – Live",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1952,
+        448
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BiW2nAMPePqcKHRE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "=SPREADSHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Backlinks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Backlink URL": "={{ $json['Backlink URL'] }}",
+            "Status": "={{ $json.Status }}",
+            "Last Checked": "={{ $json['Last Checked'] }}"
+          },
+          "matchingColumns": [
+            "Backlink URL"
+          ],
+          "schema": [
+            {
+              "id": "Backlink URL",
+              "displayName": "Backlink URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Target URL",
+              "displayName": "Target URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Anchor Text",
+              "displayName": "Anchor Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "DR",
+              "displayName": "DR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Checked",
+              "displayName": "Last Checked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Date Added",
+              "displayName": "Date Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "update-lost",
+      "name": "Update Sheet – Lost",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1952,
+        656
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BiW2nAMPePqcKHRE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "SLACK_USER_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "mukul"
+        },
+        "text": "=✅ *Backlink Health Check Done – {{ $now.toFormat('dd MMM yyyy') }}*  \n\nYour daily check for *YOUR_DOMAIN_HERE* is complete.  \n📊 *Summary:* \n• Total checked: {{ $json.results.length }} • ✅ Live: {{ $json.results.filter(r => r.Status === '✅ Live').length }} \n• ❌ Lost: {{ $json.results.filter(r => r.Status === '❌ Lost').length }}  \n\n📄 Open the sheet: https://docs.google.com/spreadsheets/d/{{ $('Config').first().json.spreadsheetId }}  \nAny ❌ Lost links need your attention — reach out to reclaim them. \n\n_Sent by n8n Backlink Monitor 🤖_",
+        "otherOptions": {}
+      },
+      "id": "slack-notify",
+      "name": "Slack – Check Complete",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1296,
+        176
+      ],
+      "webhookId": "6f1f1de8-a9c5-49ad-b73c-8cee8cc3fa0b",
+      "executeOnce": false,
+      "credentials": {
+        "slackApi": {
+          "id": "7kTR5B3oceeFAGqB",
+          "name": "Slack account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "results",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        176
+      ],
+      "id": "3b189cab-05d5-4475-83c2-d14d14b21eb2",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        128,
+        448
+      ],
+      "id": "0ba9b658-1a27-40da-a7dc-7a8d5c7d153b",
+      "name": "When clicking ‘Execute workflow’"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Backlinks List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Backlinks List": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Backlinks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Linking Page": {
+      "main": [
+        [
+          {
+            "node": "Is Link Still Live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Link Still Live?": {
+      "main": [
+        [
+          {
+            "node": "Mark as Live",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as Lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Live": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet – Live",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as Lost": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet – Lost",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet – Live": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Backlinks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Sheet – Lost": {
+      "main": [
+        [
+          {
+            "node": "Loop Through Backlinks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Through Backlinks": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Linking Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Slack – Check Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timeSavedMode": "dynamic",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "383e45d8-5c37-4142-964c-ab21bd881442",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a787d623f224c8d27723446536490d751a43d3eb317e1732e2843e5029dde3ec"
+  },
+  "nodeGroups": [],
+  "id": "RkkR7dmld6PAaVbp",
+  "tags": []
+}

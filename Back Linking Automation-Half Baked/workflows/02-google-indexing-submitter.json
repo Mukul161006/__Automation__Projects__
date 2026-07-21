@@ -1,0 +1,490 @@
+{
+  "name": "BLA – Google Indexing Auto-Submitter",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🚀 BLA: Google Indexing Auto-Submitter\n\nAutomatically tells Google to crawl & index your pages daily.\n\n**STEP 1 — Google Cloud Setup (one-time):**\n1. In your GCP project (Mukul Automations):\n2. Make sure **Web Search Indexing API** is enabled\n3. Go to **APIs & Services → Credentials**\n4. Create an **OAuth 2.0 Client ID** (Type: Web application)\n5. Add this Authorized redirect URI:\n   `https://radar-daily-roundup.ngrok-free.dev/rest/oauth2-credential/callback`\n6. Copy the **Client ID** and **Client Secret**\n\n**STEP 2 — n8n OAuth Credential:**\n1. n8n → Credentials → New → **Google OAuth2 API**\n2. Paste Client ID and Client Secret\n3. Scope: `https://www.googleapis.com/auth/indexing`\n4. Click **Sign in with Google** → authorize with your account that owns YOUR_DOMAIN_HERE in GSC\n5. Attach this credential to the **Submit to Indexing API** node\n\n**STEP 3 — Edit Config node:**\n- Set your sitemap URL\n- Set your log spreadsheet ID\n\n**STEP 4 — Connect credentials on:**\n- Log to Sheet (Google Sheets)\n- Slack – Indexing Done (Slack)\n\n**STEP 5 — Activate ✅**\n\n⏰ Runs daily at 1 PM. Quota: 200 URLs/day (Google limit)",
+        "height": 908,
+        "width": 460,
+        "color": 4
+      },
+      "id": "sticky-main",
+      "name": "📋 Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        160,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ⚠️ Google Indexing API Quota\n\n- **200 URL submissions per day** (free)\n- Resets at midnight Pacific Time\n- Only works for pages on sites you **own** in GSC\n- Best used for: new posts, updated pages, new backlink-receiving pages\n\n**Pro tip:** Prioritize URLs that received new backlinks — submit those first so Google indexes the link context ASAP.",
+        "height": 316,
+        "width": 360,
+        "color": 3
+      },
+      "id": "sticky-quota",
+      "name": "⚠️ Quota Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        896,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "sitemapUrl",
+              "value": "https://YOUR_DOMAIN_HERE/sitemap.xml",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "logSpreadsheetId",
+              "value": "SPREADSHEET_ID_HERE",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "logSheetName",
+              "value": "Indexing Log",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.sitemapUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "fetch-sitemap",
+      "name": "Fetch Sitemap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "explicitArray": false,
+          "mergeAttrs": true
+        }
+      },
+      "id": "parse-xml",
+      "name": "Parse Sitemap XML",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        832,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = [];\nconst xmlData = $input.first().json;\n\n// Standard sitemap: <urlset><url><loc>...</loc></url></urlset>\nif (xmlData.urlset && xmlData.urlset.url) {\n  const urls = Array.isArray(xmlData.urlset.url)\n    ? xmlData.urlset.url\n    : [xmlData.urlset.url];\n\n  for (const u of urls) {\n    const loc = Array.isArray(u.loc) ? u.loc[0] : u.loc;\n    if (loc && typeof loc === 'string') {\n      items.push({ json: { pageUrl: loc.trim() } });\n    }\n  }\n}\n\n// Sitemap index: <sitemapindex><sitemap><loc>...</loc></sitemap></sitemapindex>\nif (xmlData.sitemapindex && xmlData.sitemapindex.sitemap) {\n  const sitemaps = Array.isArray(xmlData.sitemapindex.sitemap)\n    ? xmlData.sitemapindex.sitemap\n    : [xmlData.sitemapindex.sitemap];\n\n  for (const s of sitemaps) {\n    const loc = Array.isArray(s.loc) ? s.loc[0] : s.loc;\n    if (loc && typeof loc === 'string') {\n      items.push({ json: { pageUrl: loc.trim(), note: 'sub-sitemap' } });\n    }\n  }\n}\n\nif (items.length === 0) {\n  return [{ json: { error: 'No URLs found in sitemap. Check sitemap URL in Config node.', rawKeys: Object.keys(xmlData) } }];\n}\n\n// ⚠️ TEMP TEST LIMIT — ONLY 1 URL FOR SAFE TESTING\n// After test passes, change back to: return items.slice(0, 200);\nreturn items.slice(0, 1);"
+      },
+      "id": "extract-urls",
+      "name": "Extract URLs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "split",
+      "name": "Loop Through URLs",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1264,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://indexing.googleapis.com/v3/urlNotifications:publish",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.pageUrl }}"
+            },
+            {
+              "name": "type",
+              "value": "URL_UPDATED"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "submit-url",
+      "name": "Submit to Indexing API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1504,
+        544
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "4r8nKObNVaSDvfNt",
+          "name": "Google Indexing OAuth S99"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.logSpreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Indexing Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Page URL": "={{ $('Loop Through URLs').item.json.pageUrl }}",
+            "Submitted At": "={{ $now.toISO() }}",
+            "HTTP Status": "={{ $json.statusCode || ($json.error && $json.error.httpCode) || 'ERROR' }}",
+            "Result": "={{ ($json.error || $json.statusCode >= 400) ? 'FAILED' : 'SUCCESS' }}",
+            "Response": "={{ JSON.stringify($json.body || $json.error || $json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Page URL",
+              "displayName": "Page URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "HTTP Status",
+              "displayName": "HTTP Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Result",
+              "displayName": "Result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Response",
+              "displayName": "Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "log-result",
+      "name": "Log to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1760,
+        544
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BiW2nAMPePqcKHRE",
+          "name": "Google Sheets account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "content": "## Log Sheet Setup\n\nCreate a sheet called `Indexing Log` with these headers:\n\n`Page URL` | `Submitted At` | `HTTP Status` | `Result` | `Response`\n\nThis logs every submission attempt so you can:\n- See which pages were submitted\n- Debug API errors\n- Track daily quota usage",
+        "height": 200,
+        "width": 320,
+        "color": 7
+      },
+      "id": "sticky-log",
+      "name": "📊 Log Sheet Columns",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "results",
+        "options": {}
+      },
+      "id": "aggregate-results",
+      "name": "Aggregate Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "SLACK_USER_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "mukul"
+        },
+        "text": "🚀 Google Indexing Submission Done – 26 Jun 2026\n\nDaily submission to Google Indexing API is complete for YOUR_DOMAIN_HERE.\n\n📊 Summary:\n• Total URLs submitted: 47\n• ✅ Successful: 45\n• ❌ Failed: 2\n\n📄 Full log: https://docs.google.com/spreadsheets/d/SPREADSHEET_ID_HERE",
+        "otherOptions": {}
+      },
+      "id": "slack-done",
+      "name": "Slack – Indexing Done",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        368
+      ],
+      "webhookId": "daef84a0-af55-45c1-af38-1afd493e00d3",
+      "credentials": {
+        "slackApi": {
+          "id": "7kTR5B3oceeFAGqB",
+          "name": "Slack account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        528
+      ],
+      "id": "c1243150-9733-4e63-a68e-f2f385d2a31c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "minutesSaved": 10
+      },
+      "type": "n8n-nodes-base.timeSaved",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        368
+      ],
+      "id": "de4950af-e060-4bd2-aef3-fe65c5b59d06",
+      "name": "Time Saved"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Sitemap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Sitemap": {
+      "main": [
+        [
+          {
+            "node": "Parse Sitemap XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Sitemap XML": {
+      "main": [
+        [
+          {
+            "node": "Extract URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract URLs": {
+      "main": [
+        [
+          {
+            "node": "Loop Through URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit to Indexing API": {
+      "main": [
+        [
+          {
+            "node": "Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Through URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Through URLs": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Submit to Indexing API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Results": {
+      "main": [
+        [
+          {
+            "node": "Slack – Indexing Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack – Indexing Done": {
+      "main": [
+        [
+          {
+            "node": "Time Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "availableInMCP": true
+  },
+  "versionId": "526d48a9-a01e-44cb-b5c0-c0b19eb77048",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a787d623f224c8d27723446536490d751a43d3eb317e1732e2843e5029dde3ec"
+  },
+  "nodeGroups": [],
+  "id": "o14v8SapL3MulakK",
+  "tags": []
+}

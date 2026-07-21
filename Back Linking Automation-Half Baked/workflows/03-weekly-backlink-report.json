@@ -1,0 +1,222 @@
+{
+  "name": "BLA – Weekly Backlink Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 📈 BLA – Weekly Backlink Report\n\nEvery Monday at **5 PM**, posts a comprehensive weekly summary of your backlink portfolio to Slack.\n\n**What it reports:**\n• Total Live / Lost counts\n• New backlinks added this week\n• Backlinks lost this week\n• Top 5 highest-DR Live links\n• Average DR across portfolio\n\n**Setup steps:**\n1. Open **Config** node and confirm:\n   • spreadsheetId\n   • sheetName (default: `Backlinks`)\n2. Attach Google Sheets credential to **Read Backlinks Sheet**\n3. Attach Slack credential to **Slack – Weekly Report**\n4. Activate ✅\n\n⏰ Runs every Monday at 17:00 (5 PM)",
+        "height": 568,
+        "width": 420,
+        "color": 4
+      },
+      "id": "sticky-1",
+      "name": "📋 Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        144,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 17
+            }
+          ]
+        }
+      },
+      "id": "trig-weekly",
+      "name": "Every Monday 5 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "spreadsheetId",
+              "value": "SPREADSHEET_ID_HERE",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "sheetName",
+              "value": "Backlinks",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "yourDomain",
+              "value": "YOUR_DOMAIN_HERE",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "slackChannel",
+              "value": "SLACK_USER_ID_HERE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.spreadsheetId }}",
+          "mode": "id",
+          "cachedResultName": "Backlinks Tracker"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Backlinks"
+        },
+        "options": {}
+      },
+      "id": "read-sheet",
+      "name": "Read Backlinks Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        608,
+        400
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BiW2nAMPePqcKHRE",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(item => item.json);\nconst now = new Date();\nconst oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);\n\nconst parseDate = (d) => {\n  if (!d) return null;\n  const parsed = new Date(d);\n  return isNaN(parsed) ? null : parsed;\n};\n\nconst live = rows.filter(r => String(r.Status || '').toLowerCase().includes('live'));\nconst lost = rows.filter(r => String(r.Status || '').toLowerCase().includes('lost'));\n\nconst newThisWeek = rows.filter(r => {\n  const added = parseDate(r['Date Added']);\n  return added && added >= oneWeekAgo;\n});\n\nconst lostThisWeek = lost.filter(r => {\n  const checked = parseDate(r['Last Checked']);\n  return checked && checked >= oneWeekAgo;\n});\n\nconst liveSorted = [...live].sort((a, b) => (Number(b.DR) || 0) - (Number(a.DR) || 0));\nconst top5 = liveSorted.slice(0, 5);\n\nconst avgDR = live.length > 0\n  ? Math.round(live.reduce((sum, r) => sum + (Number(r.DR) || 0), 0) / live.length)\n  : 0;\n\nconst fmt = (d) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });\nconst weekStr = `${fmt(oneWeekAgo)} – ${fmt(now)} ${now.getFullYear()}`;\n\nconst spreadsheetId = $('Config').first().json.spreadsheetId;\nconst domain = $('Config').first().json.yourDomain;\n\nlet text = `📈 *Weekly Backlink Report – ${weekStr}*\\n`;\ntext += `Domain: *${domain}*\\n\\n`;\ntext += `📊 *Portfolio Snapshot:*\\n`;\ntext += `• Total Live: *${live.length}*\\n`;\ntext += `• Total Lost: *${lost.length}*\\n`;\ntext += `• Average DR (Live): *${avgDR}*\\n\\n`;\n\nif (newThisWeek.length > 0) {\n  text += `🌟 *New Backlinks This Week (${newThisWeek.length}):*\\n`;\n  newThisWeek.slice(0, 10).forEach(r => {\n    text += `• ${r['Backlink URL']} (DR ${r.DR || '?'})\\n`;\n  });\n  text += `\\n`;\n} else {\n  text += `🌟 *New Backlinks This Week:* 0\\n\\n`;\n}\n\nif (lostThisWeek.length > 0) {\n  text += `⚠️ *Lost This Week (${lostThisWeek.length}):*\\n`;\n  lostThisWeek.slice(0, 10).forEach(r => {\n    text += `• ${r['Backlink URL']} (DR ${r.DR || '?'}) — reach out to reclaim\\n`;\n  });\n  text += `\\n`;\n} else {\n  text += `⚠️ *Lost This Week:* 0\\n\\n`;\n}\n\nif (top5.length > 0) {\n  text += `🏆 *Top 5 Highest-DR Live Links:*\\n`;\n  top5.forEach((r, i) => {\n    text += `${i + 1}. ${r['Backlink URL']} (DR ${r.DR || '?'})\\n`;\n  });\n}\n\ntext += `\\n📄 Full sheet: https://docs.google.com/spreadsheets/d/${spreadsheetId}`;\ntext += `\\n\\n_Sent by n8n Weekly Reporter 🤖_`;\n\nreturn [{ json: { slackText: text, stats: { live: live.length, lost: lost.length, avgDR, newThisWeek: newThisWeek.length, lostThisWeek: lostThisWeek.length } } }];"
+      },
+      "id": "aggregate",
+      "name": "Aggregate & Format",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "select": "user",
+        "user": {
+          "__rl": true,
+          "value": "SLACK_USER_ID_HERE",
+          "mode": "id"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {}
+      },
+      "id": "slack-report",
+      "name": "Slack – Weekly Report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        400
+      ],
+      "webhookId": "5f053c60-e7c4-438b-af61-0e546da96826",
+      "credentials": {
+        "slackApi": {
+          "id": "7kTR5B3oceeFAGqB",
+          "name": "Slack account"
+        }
+      },
+      "continueOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Monday 5 PM": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Backlinks Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Backlinks Sheet": {
+      "main": [
+        [
+          {
+            "node": "Aggregate & Format",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate & Format": {
+      "main": [
+        [
+          {
+            "node": "Slack – Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "availableInMCP": true
+  },
+  "versionId": "8381a609-5782-487c-922a-36f249fc3ea1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a787d623f224c8d27723446536490d751a43d3eb317e1732e2843e5029dde3ec"
+  },
+  "nodeGroups": [],
+  "id": "FbK0nHPrAqQoggmy",
+  "tags": []
+}
